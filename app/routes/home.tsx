@@ -1,17 +1,18 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, type MetaArgs } from "react-router";
 import { WorldLink } from "../components/Door";
 import { DoorShape, Pet, useWatchPointer } from "../components/Pets";
 import { ProductArt } from "../components/ProductArt";
-import { buy, ComboStage, ProductGrid } from "../components/Shop";
+import { buy, comboComplete, ComboStage, ProductGrid, ProductPic } from "../components/Shop";
 import { combos, guides } from "../data/content";
-import { activeCategories, brands, defaultVariant, getProductById, newArrivals, products, type Product } from "../data/products";
 import { shelf, speciesOrder, worlds } from "../data/taxonomy";
 import { pageMeta } from "../lib/meta";
+import { activeCategories, brandsOf, defaultVariant, inStock, newArrivals, type Product } from "../lib/product";
+import { useShop } from "../lib/shop";
 import { vnd } from "../lib/util";
 
-export const meta = () =>
-  pageMeta("Đồ dùng cho chó, mèo và hamster", "Tìm thức ăn, vật dụng vệ sinh, đồ chơi và phụ kiện theo từng loại thú cưng.", "/");
+export const meta = ({ matches }: MetaArgs) =>
+  pageMeta(matches, "Đồ dùng cho chó, mèo và hamster", "Tìm thức ăn, vật dụng vệ sinh, đồ chơi và phụ kiện theo từng loại thú cưng.", "/");
 
 function Hero() {
   const ref = useRef<HTMLElement>(null);
@@ -48,6 +49,7 @@ function Hero() {
 }
 
 function Shelf() {
+  const { products } = useShop();
   return (
     <section className="wrap section">
       <div className="section-head"><h2>Danh mục phổ biến</h2><Link to="/san-pham" viewTransition>Xem tất cả sản phẩm</Link></div>
@@ -59,7 +61,7 @@ function Shelf() {
             <p>
               {speciesOrder.map((s) => {
                 const slug = group.links[s];
-                if (!slug || !activeCategories(s).some((c) => c.slug === slug)) return null;
+                if (!slug || !activeCategories(products, s).some((c) => c.slug === slug)) return null;
                 return <Link key={s} data-world={s} to={`/${worlds[s].slug}/${slug}`} viewTransition><DoorShape species={s} />Cho {worlds[s].name.toLowerCase()}</Link>;
               })}
             </p>
@@ -75,7 +77,7 @@ function Refill({ product }: { product: Product }) {
   const variant = defaultVariant(product);
   return (
     <li data-world={product.species}>
-      <span ref={art} className="refill-art"><ProductArt name={product.art} /></span>
+      <span ref={art} className="refill-art"><ProductPic product={product} /></span>
       <div><Link to={`/san-pham/${product.slug}`} viewTransition>{product.name}</Link><p>{variant.label}</p></div>
       <b>{vnd(variant.price)}</b>
       <button className="button quiet" aria-label={`Mua thêm ${product.name}, ${variant.label}`} onClick={() => buy(product, variant, 1, art.current?.firstElementChild)}>Mua thêm</button>
@@ -85,6 +87,9 @@ function Refill({ product }: { product: Product }) {
 
 function Combos() {
   const [current, setCurrent] = useState(0);
+  const { products } = useShop();
+  const sets = combos.filter((c) => comboComplete(c, products));
+  if (!sets.length) return null;
   return (
     <section className="combo-band">
       <div className="wrap section">
@@ -93,19 +98,22 @@ function Combos() {
           <Link to="/combo" viewTransition>Xem combo</Link>
         </div>
         <div className="combo-tabs" role="group" aria-label="Chọn bộ">
-          {combos.map((c, i) => <button key={c.slug} aria-pressed={i === current} onClick={() => setCurrent(i)}>{c.name}</button>)}
+          {sets.map((c, i) => <button key={c.slug} aria-pressed={i === current} onClick={() => setCurrent(i)}>{c.name}</button>)}
         </div>
-        <ComboStage key={combos[current].slug} combo={combos[current]} />
+        <ComboStage key={sets[current].slug} combo={sets[current]} />
       </div>
     </section>
   );
 }
 
 export default function Home() {
+  const { products } = useShop();
+  const fresh = newArrivals(products);
   // One of each pet in turn, so no species crowds out the others.
   const byPet = speciesOrder.map((s) => products.filter((p) => p.featured && p.species === s));
   const featured = [0, 1, 2].flatMap((i) => byPet.flatMap((list) => list[i] ?? [])).slice(0, 8);
-  const refills = ["DOG-001", "CAT-004", "HAM-003", "CAT-001", "DOG-009", "HAM-004"].map((id) => getProductById(id)!);
+  const often = speciesOrder.map((s) => products.filter((p) => p.consumable && p.species === s && inStock(p)));
+  const refills = [0, 1].flatMap((i) => often.flatMap((list) => list[i] ?? []));
   return (
     <>
       <Hero />
@@ -117,10 +125,10 @@ export default function Home() {
         </div>
         <ProductGrid products={featured} />
       </section>
-      {newArrivals.length > 0 && (
+      {fresh.length > 0 && (
         <section className="wrap section">
           <div className="section-head"><div><h2>Hàng mới</h2><p>Khám phá những sản phẩm vừa được cập nhật tại cửa hàng.</p></div><Link to="/san-pham?sap-xep=moi-nhat">Xem hàng mới</Link></div>
-          <ProductGrid products={newArrivals.slice(0, 4)} />
+          <ProductGrid products={fresh.slice(0, 4)} />
         </section>
       )}
       <section className="wrap section refill">
@@ -128,7 +136,7 @@ export default function Home() {
         <ul>{refills.map((p) => <Refill key={p.id} product={p} />)}</ul>
       </section>
       <Combos />
-      {brands.length > 0 && (
+      {brandsOf(products).length > 0 && (
         <section className="wrap section">
           <div className="section-head"><div><h2>Thương hiệu</h2><p>Tìm sản phẩm theo nhãn hiệu bạn quan tâm.</p></div><Link to="/thuong-hieu">Xem thương hiệu</Link></div>
         </section>

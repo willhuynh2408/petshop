@@ -1,9 +1,12 @@
-import { Link } from "react-router";
+import { data, Link, type MetaArgs } from "react-router";
 import { Pet } from "../components/Pets";
 import { SearchBox } from "../components/Shell";
-import { pageMeta } from "../lib/meta";
+import { privateMeta } from "../lib/meta";
 
-export const meta = () => pageMeta("Không tìm thấy trang", "Trang bạn tìm không có ở đây.", "/");
+/** Unknown addresses answer with a real 404 status. */
+export const loader = () => data(null, 404);
+
+export const meta = ({ matches }: MetaArgs) => privateMeta(matches, "Không tìm thấy trang");
 
 export default function NotFound() {
   return (

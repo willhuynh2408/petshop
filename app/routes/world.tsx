@@ -2,21 +2,23 @@ import { useRef } from "react";
 import { Link, useLocation, type MetaArgs } from "react-router";
 import { Pet, useWatchPointer } from "../components/Pets";
 import { ProductArt } from "../components/ProductArt";
-import { Listing } from "../components/Shop";
-import { activeCategories, products } from "../data/products";
+import { Listing, ProductPic } from "../components/Shop";
 import { worldBySlug } from "../data/taxonomy";
 import { pageMeta } from "../lib/meta";
+import { activeCategories } from "../lib/product";
+import { useShop } from "../lib/shop";
 import NotFound from "./not-found";
 
 const worldOf = (pathname: string) => worldBySlug(pathname.split("/")[1]);
 
-export const meta = ({ location }: MetaArgs) => {
+export const meta = ({ location, matches }: MetaArgs) => {
   const w = worldOf(location.pathname);
-  return w ? pageMeta(w.metaTitle, w.metaDescription, `/${w.slug}`, [{ name: w.name }]) : [];
+  return w ? pageMeta(matches, w.metaTitle, w.metaDescription, `/${w.slug}`, [{ name: w.name }]) : [];
 };
 
 export default function WorldPage() {
   const { pathname } = useLocation();
+  const { products } = useShop();
   const hero = useRef<HTMLElement>(null);
   useWatchPointer(hero);
   const w = worldOf(pathname);
@@ -39,10 +41,10 @@ export default function WorldPage() {
       </section>
       <nav className="wrap world-cats" aria-label={`Danh mục cho ${w.pet}`}>
         <ul>
-          {activeCategories(w.id).map((c) => (
+          {activeCategories(products, w.id).map((c) => (
             <li key={c.slug}>
               <Link to={`/${w.slug}/${c.slug}`} viewTransition>
-                <ProductArt name={products.find((p) => p.species === w.id && p.category === c.slug)!.art} />
+                <ProductPic product={products.find((p) => p.species === w.id && p.category === c.slug)!} />
                 <span>{c.name}<small>{c.children.slice(0, 3).join(", ")}</small></span>
               </Link>
             </li>

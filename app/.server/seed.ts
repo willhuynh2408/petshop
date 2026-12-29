@@ -1,43 +1,12 @@
 import type { ArtName } from "../components/ProductArt";
-import { worlds, type Species } from "./taxonomy";
-
-export interface Variant {
-  sku: string;
-  label: string;
-  price: number;
-  compareAt?: number;
-  stock: number;
-}
-
-export interface Product {
-  id: string;
-  slug: string;
-  name: string;
-  species: Species;
-  category: string;
-  brand: string | null;
-  art: ArtName;
-  short: string;
-  /** What the variant picker is choosing, for example "Khối lượng". */
-  variantLabel: string;
-  variants: Variant[];
-  /** Spec rows. null means the shop still has to supply it. */
-  specs: [label: string, value: string | null][];
-  usage: string;
-  caution: string;
-  /** Values the filters can use. */
-  facets: Record<string, string[]>;
-  featured?: boolean;
-  /** Bought again and again. */
-  consumable?: boolean;
-  /** ISO date. "Hàng mới" only appears once real dates exist. */
-  addedAt?: string;
-  rating: number | null;
-  reviewsCount: number;
-}
+import type { Species } from "../data/taxonomy";
 
 type V = [label: string, price: number, stock: number];
-type Seed = Omit<Product, "variants" | "brand" | "rating" | "reviewsCount"> & { variants: V[] };
+interface Seed {
+  id: string; slug: string; name: string; species: Species; category: string; art: ArtName; short: string;
+  variantLabel: string; variants: V[]; specs: [label: string, value: string | null][]; usage: string; caution: string;
+  facets: Record<string, string[]>; featured?: boolean; consumable?: boolean;
+}
 
 const FOOD_USE = "Cho ăn theo khẩu phần in trên bao bì của nhà sản xuất. Khi đổi thức ăn, chuyển dần theo hướng dẫn trên nhãn.";
 const FOOD_CARE = "Đóng kín sau khi mở, để nơi khô ráo và kiểm tra hạn dùng trước mỗi lần cho ăn.";
@@ -48,7 +17,7 @@ const TOY_CARE = "Trông bé khi chơi. Thay món mới khi thấy rách, tưa s
  * Prices, sizes and stock are placeholders for building the interface,
  * not goods on sale. Replace before launch.
  */
-const seeds: Seed[] = [
+export const seeds: Seed[] = [
   {
     id: "DOG-001", slug: "thuc-an-hat-cho-cho-truong-thanh", name: "Thức ăn hạt cho chó trưởng thành",
     species: "dog", category: "thuc-an", art: "kibble-dog", featured: true, consumable: true,
@@ -303,36 +272,3 @@ const seeds: Seed[] = [
     usage: "Đặt ngoài vùng lót dày để bát không bị vùi.", caution: "Ngừng dùng khi bát mẻ.", facets: { "Chất liệu": ["Gốm"] },
   },
 ];
-
-export const products: Product[] = seeds.map((s) => ({
-  ...s,
-  brand: null,
-  rating: null,
-  reviewsCount: 0,
-  variants: s.variants.map(([label, price, stock], i) => ({ sku: `${s.id}-${i + 1}`, label, price, stock })),
-}));
-
-const bySlug = new Map(products.map((p) => [p.slug, p]));
-const byId = new Map(products.map((p) => [p.id, p]));
-const bySku = new Map(products.flatMap((p) => p.variants.map((v) => [v.sku, { product: p, variant: v }] as const)));
-
-export const getProduct = (slug?: string) => (slug ? bySlug.get(slug) : undefined);
-export const getProductById = (id: string) => byId.get(id);
-export const getSku = (sku: string) => bySku.get(sku);
-
-export const inStock = (p: Product) => p.variants.some((v) => v.stock > 0);
-export const minPrice = (p: Product) => Math.min(...p.variants.map((v) => v.price));
-export const isOnOffer = (p: Product) => p.variants.some((v) => v.compareAt && v.compareAt > v.price);
-export const defaultVariant = (p: Product) => p.variants.find((v) => v.stock > 0) ?? p.variants[0];
-
-/** Categories that hold at least one product. Empty ones stay out of navigation. */
-export const activeCategories = (s: Species) =>
-  worlds[s].categories.filter((c) => products.some((p) => p.species === s && p.category === c.slug));
-
-export const categoryOf = (p: Product) => worlds[p.species].categories.find((c) => c.slug === p.category)!;
-
-export const brands = [...new Set(products.map((p) => p.brand).filter((b): b is string => !!b))];
-export const newArrivals = products
-  .filter((p) => p.addedAt)
-  .sort((a, b) => b.addedAt!.localeCompare(a.addedAt!));
-export const offers = products.filter(isOnOffer);

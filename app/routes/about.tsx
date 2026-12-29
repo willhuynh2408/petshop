@@ -1,13 +1,14 @@
-import { Link } from "react-router";
+import { Link, type MetaArgs } from "react-router";
 import { WorldLink } from "../components/Door";
 import { DoorShape, Pet } from "../components/Pets";
-import { site } from "../config/site";
 import { speciesOrder, worlds } from "../data/taxonomy";
 import { pageMeta } from "../lib/meta";
+import { useShop } from "../lib/shop";
 
-export const meta = () => pageMeta("Giới thiệu", `${site.name}: cửa hàng đồ dùng cho chó, mèo và hamster.`, "/gioi-thieu", [{ name: "Giới thiệu" }]);
+export const meta = ({ matches }: MetaArgs) => pageMeta(matches, "Giới thiệu", "Cửa hàng đồ dùng cho chó, mèo và hamster.", "/gioi-thieu", [{ name: "Giới thiệu" }]);
 
 export default function AboutPage() {
+  const { settings: site } = useShop();
   return (
     <div className="wrap page">
       <h1>{site.tagline}</h1>

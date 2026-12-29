@@ -2,15 +2,30 @@ import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { Combo } from "../data/content";
-import { defaultVariant, getProductById, inStock, minPrice, type Product, type Variant } from "../data/products";
 import { speciesOrder, worlds } from "../data/taxonomy";
 import { addToCart } from "../lib/cart";
 import type { Crumb } from "../lib/meta";
 import { flyToCart, markMorph } from "../lib/motion";
-import { useHydrated, vnd } from "../lib/util";
+import { defaultVariant, inStock, minPrice, type Product, type Variant } from "../lib/product";
+import { useShop } from "../lib/shop";
+import { vnd } from "../lib/util";
 import { DoorShape } from "./Pets";
 import { ProductArt } from "./ProductArt";
 import { notify } from "./Shell";
+
+/** The first photo, or a drawing until the shop uploads one. */
+export function ProductPic({ product, title, image }: { product: Product; title?: string; image?: string }) {
+  const id = image ?? product.images[0];
+  return id ? <img src={`/anh/${id}`} alt={title ?? ""} className="photo" decoding="async" /> : <ProductArt name={product.art} title={title} />;
+}
+
+export function Stars({ value, count }: { value: number; count?: number }) {
+  return (
+    <span className="stars" role="img" aria-label={`${String(value).replace(".", ",")} trên 5 sao${count ? `, ${count} đánh giá` : ""}`}>
+      <span style={{ "--full": `${value * 20}%` } as React.CSSProperties} aria-hidden="true">★★★★★</span>{count !== undefined && <small>({count})</small>}
+    </span>
+  );
+}
 
 export function Crumbs({ items }: { items: Crumb[] }) {
   return (
@@ -35,7 +50,7 @@ export function Price({ variant, from }: { variant: Variant; from?: boolean }) {
 
 /** Adds, animates and tells the customer what happened. */
 export function buy(product: Product, variant: Variant, qty: number, art?: Element | null) {
-  const added = addToCart(variant.sku, qty);
+  const added = addToCart(variant, qty);
   if (added) flyToCart(art);
   notify(
     !added ? `Giỏ đã có đủ số lượng còn lại của ${product.name}.`
@@ -58,13 +73,14 @@ export function ProductCard({ product, action }: { product: Product; action?: st
     <article className="card" data-world={product.species} data-out={!available || undefined}>
       <div className="card-stage">
         <DoorShape species={product.species} className="card-door" />
-        <div ref={art} data-morph className="card-art"><ProductArt name={product.art} /></div>
+        <div ref={art} data-morph className="card-art"><ProductPic product={product} /></div>
       </div>
       <h3><Link to={to} viewTransition onClick={() => markMorph(art.current)}>{product.name}</Link></h3>
       <p className="card-variant">
         {product.brand && <>{product.brand}, </>}
         {choose ? `${product.variants.length} loại: ${product.variants.map((v) => v.label.split(", ")[0]).join("; ")}` : variant.label}
       </p>
+      {product.rating !== null && <Stars value={product.rating} count={product.reviewsCount} />}
       <Price variant={cheapest} from={choose && product.variants.some((v) => v.price !== cheapest.price)} />
       {!available ? <button className="button quiet" disabled>Hết hàng</button>
         : choose ? <Link className="button quiet" to={to} viewTransition aria-label={`Chọn loại ${product.name}`} onClick={() => markMorph(art.current)}>Chọn loại</Link>
@@ -88,6 +104,7 @@ const priceBands: Record<string, [label: string, min: number, max: number]> = {
 const sorts: Record<string, [label: string, fn: (a: Product, b: Product) => number]> = {
   "gia-tang": ["Giá thấp đến cao", (a, b) => minPrice(a) - minPrice(b)],
   "gia-giam": ["Giá cao đến thấp", (a, b) => minPrice(b) - minPrice(a)],
+  "danh-gia": ["Đánh giá cao", (a, b) => (b.rating ?? 0) - (a.rating ?? 0)],
   "moi-nhat": ["Mới nhất", (a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? "")],
 };
 
@@ -103,15 +120,13 @@ export function Listing({ products, empty, askSpecies }: { products: Product[]; 
     setPending(next);
     setUrlParams(next, { replace: true, preventScrollReset: true });
   };
-  const hydrated = useHydrated();
   const [shown, setShown] = useState(PAGE);
   const filters = useRef<HTMLDetailsElement>(null);
   // Open beside the grid, folded above it on small screens.
   useEffect(() => {
     if (filters.current && !matchMedia("(min-width: 60rem)").matches) filters.current.open = false;
   }, []);
-  // Prerendered HTML has no query, so filters apply only after hydration.
-  const q = hydrated ? params : new URLSearchParams();
+  const q = params;
 
   const facets = new Map<string, Set<string>>();
   products.forEach((p) => Object.entries(p.facets).forEach(([k, vs]) => vs.forEach((v) => facets.set(k, (facets.get(k) ?? new Set()).add(v)))));
@@ -156,6 +171,7 @@ export function Listing({ products, empty, askSpecies }: { products: Product[]; 
 
   if (!products.length) return <>{empty}</>;
   const hasDates = products.some((p) => p.addedAt);
+  const hasRatings = products.some((p) => p.rating !== null);
   const counted = (n: number) => <span className="muted">{n}</span>;
 
   return (
@@ -193,7 +209,7 @@ export function Listing({ products, empty, askSpecies }: { products: Product[]; 
           <label>Sắp xếp
             <select value={sort ? q.get("sap-xep")! : ""} onChange={(e) => setOne("sap-xep", e.target.value || null)}>
               <option value="">Liên quan</option>
-              {Object.entries(sorts).filter(([k]) => k !== "moi-nhat" || hasDates).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
+              {Object.entries(sorts).filter(([k]) => (k !== "moi-nhat" || hasDates) && (k !== "danh-gia" || hasRatings)).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
             </select>
           </label>
         </div>
@@ -220,20 +236,26 @@ export function Listing({ products, empty, askSpecies }: { products: Product[]; 
 
 /* ---------- Combo ---------- */
 
+const comboParts = (combo: Combo, products: Product[]) =>
+  combo.items.flatMap((id) => {
+    const product = products.find((p) => p.id === id);
+    return product ? [{ product, variant: defaultVariant(product) }] : [];
+  });
+
+/** A set is offered only while the shop still sells every item in it. */
+export const comboComplete = (combo: Combo, products: Product[]) => comboParts(combo, products).length === combo.items.length;
+
 export function ComboStage({ combo, heading: H = "h3" }: { combo: Combo; heading?: "h2" | "h3" }) {
   const stage = useRef<HTMLDivElement>(null);
-  const parts = combo.items.map((id) => {
-    const product = getProductById(id)!;
-    return { product, variant: defaultVariant(product) };
-  });
+  const parts = comboParts(combo, useShop().products);
   const missing = parts.filter((p) => !inStock(p.product));
   const total = parts.reduce((n, p) => n + p.variant.price, 0);
 
   const addAll = () => {
-    const arts = stage.current?.querySelectorAll("svg");
+    const arts = stage.current?.querySelectorAll(".combo-item > *");
     let added = 0;
     parts.forEach((p, i) => {
-      if (!addToCart(p.variant.sku)) return;
+      if (!addToCart(p.variant)) return;
       added++;
       setTimeout(() => flyToCart(arts?.[i]), i * 90);
     });
@@ -248,7 +270,7 @@ export function ComboStage({ combo, heading: H = "h3" }: { combo: Combo; heading
             <div key={combo.slug + p.product.id} className="combo-shelf"><motion.div className="combo-item"
               initial={{ y: -260, opacity: 0, rotate: i % 2 ? 9 : -9 }} animate={{ y: 0, opacity: 1, rotate: 0 }}
               transition={{ type: "spring", stiffness: 260, damping: 19, delay: i * 0.07, opacity: { duration: 0.15, delay: i * 0.07 } }}>
-              <ProductArt name={p.product.art} />
+              <ProductPic product={p.product} />
             </motion.div></div>
           ))}
         </div>

@@ -63,13 +63,7 @@ export function createStore<T>(key: string, initial: T, valid: (v: unknown) => v
   return { get, set, use };
 }
 
-/** Sends a form. Throws unless the server confirms it. */
-export async function send(endpoint: string | null, data: Record<string, unknown>) {
-  if (!endpoint) throw new Error("not-configured");
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error("rejected");
-}
+/** Vietnam time, formatted by hand so server and browser always agree. */
+const vn = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString();
+export const day = (d: Date) => vn(d).slice(0, 10).split("-").reverse().join("/");
+export const when = (d: Date) => `${vn(d).slice(11, 16)}, ${day(d)}`;

@@ -1,9 +1,10 @@
-import { Link } from "react-router";
+import { Link, type MetaArgs } from "react-router";
 import { Crumbs, Listing } from "../components/Shop";
-import { offers } from "../data/products";
 import { pageMeta } from "../lib/meta";
+import { isOnOffer } from "../lib/product";
+import { useShop } from "../lib/shop";
 
-export const meta = () => pageMeta("Ưu đãi", "Các ưu đãi đang áp dụng tại cửa hàng.", "/khuyen-mai", [{ name: "Ưu đãi" }]);
+export const meta = ({ matches }: MetaArgs) => pageMeta(matches, "Ưu đãi", "Các ưu đãi đang áp dụng tại cửa hàng.", "/khuyen-mai", [{ name: "Ưu đãi" }]);
 
 export default function OffersPage() {
   return (
@@ -11,7 +12,7 @@ export default function OffersPage() {
       <Crumbs items={[{ name: "Ưu đãi" }]} />
       <h1>Ưu đãi đang áp dụng</h1>
       <Listing
-        products={offers}
+        products={useShop().products.filter(isOnOffer)}
         askSpecies
         empty={
           <div className="empty">

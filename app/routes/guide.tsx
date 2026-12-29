@@ -1,20 +1,28 @@
-import { useParams, type MetaArgs } from "react-router";
+import { data, useParams, type LoaderFunctionArgs, type MetaArgs } from "react-router";
 import { DoorShape } from "../components/Pets";
 import { ProductArt } from "../components/ProductArt";
 import { Crumbs, ProductGrid } from "../components/Shop";
 import { getGuide } from "../data/content";
-import { getProduct } from "../data/products";
 import { pageMeta } from "../lib/meta";
+import { useShop } from "../lib/shop";
 import NotFound from "./not-found";
 
-export const meta = ({ params }: MetaArgs) => {
+/** Unknown addresses answer with a real 404. */
+export function loader({ params }: LoaderFunctionArgs) {
+  if (!getGuide(params.slug)) throw data(null, 404);
+  return null;
+}
+
+export const meta = ({ params, matches }: MetaArgs) => {
   const g = getGuide(params.slug);
   if (!g) return [{ title: "Không tìm thấy bài viết" }];
-  return pageMeta(g.title, g.lead, `/cam-nang/${g.slug}`, [{ name: "Cẩm nang", to: "/cam-nang" }, { name: g.title }]);
+  return pageMeta(matches, g.title, g.lead, `/cam-nang/${g.slug}`, [{ name: "Cẩm nang", to: "/cam-nang" }, { name: g.title }]);
 };
 
 export default function GuidePage() {
   const g = getGuide(useParams().slug);
+  const { products } = useShop();
+  const related = products.filter((p) => g?.related.includes(p.slug));
   if (!g) return <NotFound />;
   return (
     <div data-world={g.species}>
@@ -34,10 +42,10 @@ export default function GuidePage() {
           <p className="muted">Bài viết giúp chọn đồ dùng, không thay cho tư vấn thú y. Đây là bản nháp, chưa được người có chuyên môn kiểm tra.</p>
         </div>
       </article>
-      <section className="wrap section">
+      {related.length > 0 && <section className="wrap section">
         <h2>Đồ dùng trong bài</h2>
-        <ProductGrid products={g.related.map((s) => getProduct(s)!)} />
-      </section>
+        <ProductGrid products={related} />
+      </section>}
     </div>
   );
 }

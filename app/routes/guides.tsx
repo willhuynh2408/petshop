@@ -1,12 +1,12 @@
-import { Link } from "react-router";
+import { Link, type MetaArgs } from "react-router";
 import { ProductArt } from "../components/ProductArt";
 import { Crumbs } from "../components/Shop";
 import { guides } from "../data/content";
 import { speciesOrder, worlds } from "../data/taxonomy";
 import { pageMeta } from "../lib/meta";
 
-export const meta = () =>
-  pageMeta("Cẩm nang đồ dùng thú cưng", "Tìm hiểu cách chọn và sử dụng vật dụng cho chó, mèo và hamster.", "/cam-nang", [{ name: "Cẩm nang" }]);
+export const meta = ({ matches }: MetaArgs) =>
+  pageMeta(matches, "Cẩm nang đồ dùng thú cưng", "Tìm hiểu cách chọn và sử dụng vật dụng cho chó, mèo và hamster.", "/cam-nang", [{ name: "Cẩm nang" }]);
 
 export default function GuidesPage() {
   return (

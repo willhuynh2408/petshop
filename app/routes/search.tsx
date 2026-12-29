@@ -1,16 +1,16 @@
-import { Link, useSearchParams } from "react-router";
+import { Link, useSearchParams, type MetaArgs } from "react-router";
 import { SearchBox } from "../components/Shell";
 import { Listing } from "../components/Shop";
 import { pageMeta } from "../lib/meta";
 import { search, suggestions } from "../lib/search";
-import { useHydrated } from "../lib/util";
+import { useShop } from "../lib/shop";
 
-export const meta = () => pageMeta("Tìm kiếm", "Tìm sản phẩm, nhãn hiệu hoặc loại thú cưng.", "/tim-kiem");
+export const meta = ({ matches }: MetaArgs) => pageMeta(matches, "Tìm kiếm", "Tìm sản phẩm, nhãn hiệu hoặc loại thú cưng.", "/tim-kiem");
 
 export default function SearchPage() {
   const [params] = useSearchParams();
-  const hydrated = useHydrated();
-  const q = hydrated ? (params.get("q") ?? "").trim() : "";
+  const { products } = useShop();
+  const q = (params.get("q") ?? "").trim();
   return (
     <div className="wrap page wide">
       <h1>{q ? <>Kết quả cho “{q}”</> : "Tìm kiếm"}</h1>
@@ -18,7 +18,7 @@ export default function SearchPage() {
       {q && (
         <Listing
           key={q}
-          products={search(q)}
+          products={search(products, q)}
           askSpecies
           empty={
             <div className="empty">

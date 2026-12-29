@@ -1,4 +1,5 @@
-import { getSku } from "../data/products";
+import type { Product, Variant } from "./product";
+import { useShop } from "./shop";
 import { createStore } from "./util";
 
 export interface CartLine {
@@ -15,8 +16,11 @@ const cart = createStore<CartLine[]>("petshop.cart", [], isCart);
 
 export function useCart() {
   const raw = cart.use();
+  const { products } = useShop();
+  const bySku = new Map<string, { product: Product; variant: Variant }>();
+  if (raw.length) products.forEach((product) => product.variants.forEach((variant) => bySku.set(variant.sku, { product, variant })));
   const lines = raw.flatMap((l) => {
-    const found = getSku(l.sku);
+    const found = bySku.get(l.sku);
     if (!found) return [];
     const { product, variant } = found;
     return [{
@@ -35,17 +39,15 @@ export function useCart() {
 }
 
 /** Adds up to the stock available. Returns how many were really added. */
-export function addToCart(sku: string, qty = 1): number {
-  const found = getSku(sku);
-  if (!found) return 0;
+export function addToCart(variant: Variant, qty = 1): number {
   const lines = cart.get();
-  const have = lines.find((l) => l.sku === sku)?.qty ?? 0;
-  const added = Math.max(0, Math.min(qty, found.variant.stock - have));
+  const have = lines.find((l) => l.sku === variant.sku)?.qty ?? 0;
+  const added = Math.max(0, Math.min(qty, variant.stock - have));
   if (!added) return 0;
   cart.set(
     have
-      ? lines.map((l) => (l.sku === sku ? { ...l, qty: l.qty + added } : l))
-      : [...lines, { sku, qty: added, priceSeen: found.variant.price }],
+      ? lines.map((l) => (l.sku === variant.sku ? { ...l, qty: l.qty + added } : l))
+      : [...lines, { sku: variant.sku, qty: added, priceSeen: variant.price }],
   );
   return added;
 }
@@ -55,7 +57,11 @@ export function setQty(sku: string, qty: number) {
   cart.set(qty < 1 ? lines.filter((l) => l.sku !== sku) : lines.map((l) => (l.sku === sku ? { ...l, qty } : l)));
 }
 
-export const acceptPrices = () =>
-  cart.set(cart.get().map((l) => ({ ...l, priceSeen: getSku(l.sku)?.variant.price ?? l.priceSeen })));
+export const acceptPrices = (current: { sku: string; variant: Variant }[]) =>
+  cart.set(cart.get().map((l) => ({ ...l, priceSeen: current.find((c) => c.sku === l.sku)?.variant.price ?? l.priceSeen })));
 
-export const clearCart = () => cart.set([]);
+/** Removes what was just ordered. */
+export const removeOrdered = (skus: string[]) => {
+  const left = cart.get().filter((l) => !skus.includes(l.sku));
+  if (left.length !== cart.get().length) cart.set(left);
+};

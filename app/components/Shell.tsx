@@ -1,14 +1,14 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { PENDING, site } from "../config/site";
-import { activeCategories, getSku } from "../data/products";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, useFetcher, useLocation, useNavigate } from "react-router";
 import { speciesOrder, worlds, type Species } from "../data/taxonomy";
 import { useCart } from "../lib/cart";
+import { activeCategories } from "../lib/product";
 import { search, suggestions } from "../lib/search";
-import { createStore, send, vnd } from "../lib/util";
+import { PENDING, useShop } from "../lib/shop";
+import { vnd } from "../lib/util";
 import { WorldLink } from "./Door";
 import { DoorShape, Pet } from "./Pets";
-import { ProductArt } from "./ProductArt";
+import { ProductPic } from "./Shop";
 
 /* ---------- Icons ---------- */
 
@@ -27,18 +27,18 @@ export function Logo() {
       <span className="logo-doors" aria-hidden="true">
         {speciesOrder.map((s) => <span key={s} data-world={s}><DoorShape species={s} /></span>)}
       </span>
-      {site.name}
+      {useShop().settings.name}
     </span>
   );
 }
 
 /* ---------- Toast ---------- */
 
-interface Toast { text: string; id: number }
+interface Toast { text: string; id: number; cart: boolean }
 let toastStore: Toast | null = null;
 const toastListeners = new Set<(t: Toast | null) => void>();
-export function notify(text: string) {
-  toastStore = { text, id: Date.now() };
+export function notify(text: string, cart = true) {
+  toastStore = { text, id: Date.now(), cart };
   toastListeners.forEach((l) => l(toastStore));
 }
 
@@ -63,7 +63,7 @@ export function Toaster() {
       {toast && (
         <div className="toast" key={toast.id}>
           <span>{toast.text}</span>
-          <Link to="/gio-hang" onClick={() => setToast(null)}>Xem giỏ hàng</Link>
+          {toast.cart && <Link to="/gio-hang" onClick={() => setToast(null)}>Xem giỏ hàng</Link>}
         </div>
       )}
     </div>
@@ -78,7 +78,7 @@ export function SearchBox({ autoFocus, initial = "", onDone }: { autoFocus?: boo
   const navigate = useNavigate();
   const box = useRef<HTMLFormElement>(null);
   const id = useId();
-  const results = search(q).slice(0, 5);
+  const results = search(useShop().products, q).slice(0, 5);
 
   const go = (term: string) => {
     if (!term.trim()) return;
@@ -111,7 +111,7 @@ export function SearchBox({ autoFocus, initial = "", onDone }: { autoFocus?: boo
                 {results.map((p) => (
                   <li key={p.id}>
                     <Link to={`/san-pham/${p.slug}`} onClick={() => { setOpen(false); onDone?.(); }}>
-                      <ProductArt name={p.art} />
+                      <ProductPic product={p} />
                       <span>{p.name}<small>{worlds[p.species].name}</small></span>
                       <b>{vnd(p.variants[0].price)}</b>
                     </Link>
@@ -139,6 +139,7 @@ const plainNav = [["/thuong-hieu", "Thương hiệu"], ["/khuyen-mai", "Ưu đã
 
 function WorldMenu({ species }: { species: Species }) {
   const w = worlds[species];
+  const { products } = useShop();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const here = pathname === `/${w.slug}` || pathname.startsWith(`/${w.slug}/`);
@@ -157,7 +158,7 @@ function WorldMenu({ species }: { species: Species }) {
       <div className="nav-panel">
         <Pet species={species} />
         <ul>
-          {activeCategories(species).map((c) => (
+          {activeCategories(products, species).map((c) => (
             <li key={c.slug}>
               <Link to={`/${w.slug}/${c.slug}`} viewTransition onClick={() => setOpen(false)}>
                 {c.name}<small>{c.children.slice(0, 3).join(", ")}</small>
@@ -200,12 +201,13 @@ function MobileMenu() {
 
 export function Header() {
   const { count } = useCart();
+  const { settings, user } = useShop();
   return (
     <header className="site-header">
-      {site.isDemo && <p className="demo-strip">Bản xem thử: sản phẩm, giá và tồn kho chỉ để minh họa.</p>}
+      {!settings.open && <p className="demo-strip">Cửa hàng chưa mở bán: sản phẩm, giá và tồn kho chỉ để minh họa.</p>}
       <div className="wrap header-row">
         <MobileMenu />
-        <Link to="/" viewTransition aria-label={`${site.name}, trang chủ`}><Logo /></Link>
+        <Link to="/" viewTransition aria-label={`${settings.name}, trang chủ`}><Logo /></Link>
         <nav aria-label="Chính" className="only-desktop">
           <ul className="nav">
             {speciesOrder.map((s) => <WorldMenu key={s} species={s} />)}
@@ -214,7 +216,7 @@ export function Header() {
         </nav>
         <div className="header-tools">
           <div className="only-desktop"><SearchBox /></div>
-          <Link to="/tai-khoan" viewTransition className="icon-button only-desktop" aria-label="Tài khoản"><UserIcon /></Link>
+          <Link to="/tai-khoan" viewTransition className="icon-button only-desktop account-button" data-in={!!user || undefined} aria-label={user ? `Tài khoản của ${user.name}` : "Đăng nhập"}><UserIcon /></Link>
           <Link to="/gio-hang" viewTransition className="icon-button cart-button" data-cart-target aria-label={`Giỏ hàng, ${count} sản phẩm`}>
             <CartIcon />{count > 0 && <span key={count} className="count">{count}</span>}
           </Link>
@@ -226,35 +228,14 @@ export function Header() {
 
 /* ---------- Footer ---------- */
 
-export function useSendForm(endpoint: string | null) {
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed" | "unavailable">("idle");
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    setState("sending");
-    try {
-      await send(endpoint, Object.fromEntries(new FormData(form)));
-      form.reset();
-      setState("sent");
-    } catch (err) {
-      setState((err as Error).message === "not-configured" ? "unavailable" : "failed");
-    }
-  };
-  return { state, submit };
-}
-
 function Newsletter() {
-  const { state, submit } = useSendForm(site.endpoints.newsletter);
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   return (
-    <form className="newsletter" onSubmit={submit}>
+    <fetcher.Form className="newsletter" method="post" action="/api/nhan-tin">
       <label htmlFor="newsletter-email">Nhận thông tin sản phẩm mới và ưu đãi từ cửa hàng.</label>
-      <div><input id="newsletter-email" name="email" type="email" required autoComplete="email" placeholder="Email của bạn" /><button className="button sun" disabled={state === "sending"}>Đăng ký</button></div>
-      <p role="status">
-        {state === "sent" ? "Đã đăng ký." : state === "failed" ? "Chưa đăng ký được. Kiểm tra kết nối rồi thử lại."
-          : state === "unavailable" ? "Cửa hàng chưa mở đăng ký, email của bạn chưa được gửi đi."
-          : "Bạn có thể từ chối nhận email bất cứ lúc nào."}
-      </p>
-    </form>
+      <div><input id="newsletter-email" name="email" type="email" required autoComplete="email" placeholder="Email của bạn" /><button className="button sun" disabled={fetcher.state !== "idle"}>Đăng ký</button></div>
+      <p role="status">{fetcher.data?.ok ? "Đã đăng ký." : fetcher.data?.error ?? "Bạn có thể từ chối nhận email bất cứ lúc nào."}</p>
+    </fetcher.Form>
   );
 }
 
@@ -265,8 +246,8 @@ const footerGroups: [string, [string, string][]][] = [
 ];
 
 export function Footer() {
-  const { legal, contact, social } = site;
-  const links = ([["Facebook", social.facebook], ["Zalo", social.zalo], ["TikTok", social.tiktok]] as const).filter(([, u]) => u);
+  const { settings: s } = useShop();
+  const links = ([["Facebook", s.facebook], ["Zalo", s.zaloUrl], ["TikTok", s.tiktok]] as const).filter(([, u]) => u);
   return (
     <footer className="site-footer">
       <div className="wrap footer-grid">
@@ -283,10 +264,10 @@ export function Footer() {
         ))}
       </div>
       <div className="wrap footer-legal">
-        <p>{legal.name ?? `Tên pháp lý: ${PENDING.toLowerCase()}`}{legal.businessId && `, mã số doanh nghiệp ${legal.businessId}`}</p>
-        <p>Địa chỉ: {contact.address ?? PENDING.toLowerCase()}</p>
-        <p>Hotline: {contact.hotline ?? PENDING.toLowerCase()}</p>
-        <p>Email: {contact.email ?? PENDING.toLowerCase()}</p>
+        <p>{s.legalName ?? `Tên pháp lý: ${PENDING.toLowerCase()}`}{s.businessId && `, mã số doanh nghiệp ${s.businessId}`}</p>
+        <p>Địa chỉ: {s.address ?? PENDING.toLowerCase()}</p>
+        <p>Hotline: {s.hotline ?? PENDING.toLowerCase()}</p>
+        <p>Email: {s.email ?? PENDING.toLowerCase()}</p>
         {links.map(([name, url]) => <a key={name} href={url!}>{name}</a>)}
       </div>
     </footer>

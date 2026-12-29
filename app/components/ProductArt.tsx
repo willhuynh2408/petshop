@@ -290,6 +290,7 @@ const art = {
 } satisfies Record<string, ReactNode>;
 
 export type ArtName = keyof typeof art;
+export const artNames = Object.keys(art) as ArtName[];
 
 export function ProductArt({ name, className, title }: { name: ArtName; className?: string; title?: string }) {
   return (

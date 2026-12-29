@@ -56,18 +56,22 @@ Each world also has a pale tint for doors behind products.
 
 ## 3. Engineering
 
-- React Router 8 (framework mode), TypeScript, Vite. Every known route is **prerendered to static HTML** so titles, descriptions and breadcrumbs are in the page source, as section 18 needs.
+- React Router 8 with server rendering, TypeScript, Vite. Titles, descriptions, breadcrumbs and product data are in the page source, as section 18 needs.
 - Motion for layout animation, plain CSS with custom properties, self-hosted fonts.
-- `app/config/site.ts` holds every business placeholder. Empty fields show "Đang cập nhật", never an invented value.
-- `app/data/*` holds taxonomy, products, combos, guides, FAQ and policies.
-- `app/lib/orders.ts` is the seam for a real backend. Today it stores test orders in the browser.
+- `app/.server` never reaches the browser: database, accounts, orders, payments, QR, email.
+- **Database:** Postgres. On a developer's computer it runs inside Node (PGlite). Tables are created on first use.
+- **Accounts:** email and password (scrypt), or Google (code flow with PKCE, state and nonce). Sessions are random tokens, stored hashed. Signing in with Google removes any password set earlier by someone who never proved they own that email.
+- **Orders:** price, stock, voucher and delivery fee are recalculated on the server inside one transaction with row locks. Pressing the button twice makes one order.
+- **Payments:** a VietQR code drawn by the shop itself, with amount and order code. Incoming transfers arrive from SePay and are stored once each. An order is paid only when the full amount is in. No card data is handled.
+- **Back office** at `/quan-tri`: one guard covers every page and form. Other people get a 404.
+- **Photos** are resized in the browser and kept in the database, then cached at the edge.
+- The whole catalogue travels with the page, so search and filters are instant. This suits a few hundred products. Beyond that, move search to the server.
 
 ## 4. Content rules carried into code
 
 - No invented ratings, brands, discounts, certifications or delivery promises.
-- "Hàng mới", brands and offers appear only when the data has them.
-- Demo prices and stock are labelled as such across the site.
-- Contact and newsletter forms report failure until an endpoint is configured.
+- "Hàng mới", brands and offers appear only when the data has them. Reviews come only from delivered orders.
+- The shop starts closed. It cannot be opened until contacts, bank holder, delivery fees and policies are filled in, and the owner confirms that products are real.
 - Food, sizing and housing advice points to the label or manufacturer.
 
 ## 5. Build order
@@ -81,6 +85,9 @@ Each world also has a pale tint for doors behind products.
 7. Combos, guides, FAQ, contact, about, policies
 8. Checks: types, build, every route, purchase flow, mobile, reduced motion
 
+9. Database, accounts, orders, payments, back office
+10. Checks: order and payment rules, simultaneous buyers, access control, Google flow, QR against a published sample, desktop and phone
+
 ## 6. Outside this build
 
-Admin for products, stock and orders, plus payment and shipping integrations. These need a backend and decisions from the shop owner.
+Direct booking with a delivery company (tracking codes are typed in), card and e-wallet payments, VAT invoices, editing combos and guides from the back office.

@@ -1,6 +1,6 @@
 import type { Species } from "./taxonomy";
 import type { ArtName } from "../components/ProductArt";
-import { site } from "../config/site";
+import type { Settings } from "../lib/shop";
 
 /* ---------- Combo ---------- */
 
@@ -162,12 +162,12 @@ export const getGuide = (slug?: string) => guides.find((g) => g.slug === slug);
 
 const pending = "Thông tin này đang được cửa hàng cập nhật.";
 
-export const faqs: { q: string; a: string }[] = [
+export const faqs = (s: Settings): { q: string; a: string }[] => [
   { q: "Làm sao chọn sản phẩm phù hợp với thú cưng?", a: "Chọn loài, lọc theo kích thước hoặc độ tuổi nếu có, rồi kiểm tra thông tin tương thích. Khi chưa chắc chắn, bạn hãy liên hệ cửa hàng." },
   { q: "Làm sao đặt hàng?", a: "Chọn loại bạn cần, thêm vào giỏ, nhập thông tin nhận hàng và xác nhận đơn." },
-  { q: "Có giao hàng đến khu vực của tôi không?", a: site.deliveryArea ?? `Bạn kiểm tra khu vực và phí giao tại trang thanh toán. Phạm vi giao hàng: ${pending.toLowerCase()}` },
-  { q: "Tôi có thể thanh toán bằng cách nào?", a: site.paymentMethods.length ? site.paymentMethods.map((m) => m.label).join(", ") + "." : pending },
-  { q: "Tôi muốn đổi hoặc trả sản phẩm?", a: site.returnTerms ?? "Điều kiện và thời hạn sẽ có tại trang chính sách đổi trả. " + pending },
+  { q: "Có giao hàng đến khu vực của tôi không?", a: s.deliveryArea ?? `Bạn kiểm tra khu vực và phí giao tại trang thanh toán. Phạm vi giao hàng: ${pending.toLowerCase()}` },
+  { q: "Tôi có thể thanh toán bằng cách nào?", a: `Chuyển khoản đến ${s.bankName} bằng mã QR${s.cod ? ", hoặc thanh toán khi nhận hàng" : ""}.` },
+  { q: "Tôi muốn đổi hoặc trả sản phẩm?", a: s.returnTerms ?? "Điều kiện và thời hạn sẽ có tại trang chính sách đổi trả. " + pending },
   { q: "Tôi theo dõi đơn hàng như thế nào?", a: "Mở trang tra cứu đơn, nhập mã đơn và số điện thoại bạn đã dùng khi đặt hàng." },
   { q: "Sản phẩm hết hàng khi nào có lại?", a: "Bạn hãy liên hệ cửa hàng để hỏi thời điểm có hàng." },
   { q: "Có bán thú cưng sống không?", a: "Không. Website tập trung vào đồ dùng, thức ăn và phụ kiện." },
@@ -175,14 +175,14 @@ export const faqs: { q: string; a: string }[] = [
 
 /* ---------- Chính sách ---------- */
 
+/** Each field is written by the owner in the admin settings. */
 export interface Policy {
   path: string;
   title: string;
-  /** What the owner still has to define, with null until confirmed. */
-  fields: [label: string, value: string | null][];
+  fields: string[];
 }
 
-const f = (...labels: string[]): [string, string | null][] => labels.map((l) => [l, null]);
+const f = (...labels: string[]) => labels;
 
 export const policies: Policy[] = [
   { path: "/chinh-sach/giao-hang", title: "Chính sách giao hàng", fields: f("Khu vực giao hàng", "Đơn vị vận chuyển", "Cước phí", "Thời gian ước tính", "Hàng cồng kềnh", "Khi giao không thành công") },

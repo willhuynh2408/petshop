@@ -1,12 +1,12 @@
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { Link } from "react-router";
+import { Link, type MetaArgs } from "react-router";
 import { Stepper } from "../components/Form";
-import { ProductArt } from "../components/ProductArt";
+import { ProductPic } from "../components/Shop";
 import { acceptPrices, setQty, useCart } from "../lib/cart";
 import { pageMeta } from "../lib/meta";
 import { useHydrated, vnd } from "../lib/util";
 
-export const meta = () => pageMeta("Giỏ hàng", "Các sản phẩm bạn đã chọn.", "/gio-hang");
+export const meta = ({ matches }: MetaArgs) => pageMeta(matches, "Giỏ hàng", "Các sản phẩm bạn đã chọn.", "/gio-hang");
 
 export default function CartPage() {
   const hydrated = useHydrated();
@@ -29,7 +29,7 @@ export default function CartPage() {
       {lines.some((l) => l.priceChanged) && (
         <div className="alert" role="alert">
           <p>Giá một số sản phẩm đã thay đổi từ lúc bạn thêm vào giỏ. Tổng tiền bên dưới tính theo giá mới.</p>
-          <button className="button quiet" onClick={acceptPrices}>Đã hiểu</button>
+          <button className="button quiet" onClick={() => acceptPrices(lines)}>Đã hiểu</button>
         </div>
       )}
       <div className="checkout">
@@ -38,7 +38,7 @@ export default function CartPage() {
             <AnimatePresence initial={false} mode="popLayout">
               {lines.map((l) => (
                 <motion.li key={l.sku} layout exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.22 }} data-world={l.product.species}>
-                  <span className="refill-art"><ProductArt name={l.product.art} /></span>
+                  <span className="refill-art"><ProductPic product={l.product} /></span>
                   <div className="cart-name">
                     <Link to={`/san-pham/${l.product.slug}`} viewTransition>{l.product.name}</Link>
                     <p className="muted">{l.variant.label}, {vnd(l.variant.price)}</p>

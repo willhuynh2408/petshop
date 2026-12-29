@@ -1,37 +1,35 @@
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Form, Link, redirect, useActionData, useNavigation, type ActionFunctionArgs, type MetaArgs } from "react-router";
+import { attempt, clientIp, limit, UserError } from "../.server/db";
+import { findOrder } from "../.server/orders";
 import { Field } from "../components/Form";
-import { OrderView } from "../components/OrderView";
 import { pageMeta } from "../lib/meta";
-import { findOrder, type Order } from "../lib/orders";
 
-export const meta = () =>
-  pageMeta("Tra cứu đơn hàng", "Theo dõi tình trạng đơn bằng mã đơn và số điện thoại.", "/theo-doi-don-hang", [{ name: "Tra cứu đơn" }]);
+export const meta = ({ matches }: MetaArgs) =>
+  pageMeta(matches, "Tra cứu đơn hàng", "Theo dõi tình trạng đơn bằng mã đơn và số điện thoại.", "/theo-doi-don-hang", [{ name: "Tra cứu đơn" }]);
+
+export async function action({ request }: ActionFunctionArgs) {
+  const form = await request.formData();
+  return attempt(async () => {
+    await limit(`track:${clientIp(request)}`, 20, 900);
+    const order = await findOrder(String(form.get("code") ?? ""), String(form.get("phone") ?? ""));
+    if (!order) throw new UserError("Không tìm thấy đơn khớp với mã và số điện thoại này.");
+    return redirect(`/don-hang/${order.code}?k=${order.accessKey}`);
+  });
+}
 
 export default function TrackPage() {
-  const [order, setOrder] = useState<Order | null | undefined>();
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const d = new FormData(e.currentTarget);
-    setOrder(await findOrder(String(d.get("code")), String(d.get("phone"))));
-  };
+  const result = useActionData<typeof action>();
+  const busy = useNavigation().formMethod === "POST";
   return (
     <div className="wrap page">
       <h1>Tra cứu đơn hàng</h1>
       <p>Nhập mã đơn và số điện thoại bạn đã dùng khi đặt hàng.</p>
-      <form className="stack" onSubmit={submit}>
+      <Form className="stack" method="post">
         <Field label="Mã đơn hàng" name="code" required autoComplete="off" />
         <Field label="Số điện thoại" name="phone" type="tel" required autoComplete="tel" />
-        <button className="button big">Tra cứu</button>
-      </form>
-      <div role="status">
-        {order === null && (
-          <p className="alert">
-            Không tìm thấy đơn khớp với mã và số điện thoại này. Kiểm tra lại hoặc <Link to="/lien-he">liên hệ cửa hàng</Link>.
-          </p>
-        )}
-        {order && <><h2>Đơn {order.code}</h2><OrderView order={order} /></>}
-      </div>
+        <button className="button big" disabled={busy}>Tra cứu</button>
+      </Form>
+      <div role="status">{result && "error" in result && <p className="alert">{result.error} Kiểm tra lại hoặc <Link to="/lien-he">liên hệ cửa hàng</Link>.</p>}</div>
     </div>
   );
 }

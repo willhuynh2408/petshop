@@ -1,13 +1,3 @@
-import { getSku } from "../data/products";
-import type { CartLine } from "./cart";
-import { createStore } from "./util";
-
-/**
- * The seam for a real order backend. This version keeps test orders in the
- * visitor's browser and sends nothing to the shop. To go live, replace the
- * bodies of placeOrder and findOrder with API calls and keep the signatures.
- */
-
 export const statuses = {
   pending: "Chờ xác nhận",
   confirmed: "Đã xác nhận",
@@ -16,63 +6,64 @@ export const statuses = {
   delivered: "Giao thành công",
   cancelled: "Đã hủy",
   returning: "Đang xử lý đổi trả",
+  returned: "Đã hoàn trả",
 } as const;
+export type Status = keyof typeof statuses;
 
-/** The normal path of an order. Cancelled and returning sit outside it. */
+export const paymentStatuses = { unpaid: "Chưa thanh toán", paid: "Đã thanh toán", refunded: "Đã hoàn tiền" } as const;
+export type PaymentStatus = keyof typeof paymentStatuses;
+
+export const methods = { bank: "Chuyển khoản ngân hàng", cod: "Thanh toán khi nhận hàng" } as const;
+export type Method = keyof typeof methods;
+
+/** The normal path of an order. The other states sit outside it. */
 export const journey = ["pending", "confirmed", "packing", "shipping", "delivered"] as const;
 
-export interface Customer {
+/** Where the shop may move an order from each state. */
+export const nextStatuses: Record<Status, Status[]> = {
+  pending: ["confirmed", "cancelled"],
+  confirmed: ["packing", "cancelled"],
+  packing: ["shipping", "cancelled"],
+  shipping: ["delivered", "returning"],
+  delivered: ["returning"],
+  returning: ["returned", "delivered"],
+  returned: [],
+  cancelled: [],
+};
+
+export interface OrderSummary {
+  code: string;
+  accessKey: string;
+  createdAt: Date;
+  status: Status;
+  paymentMethod: Method;
+  paymentStatus: PaymentStatus;
+  total: number;
   name: string;
   phone: string;
-  email: string;
+  isTest: boolean;
+}
+
+export interface Order extends OrderSummary {
+  id: number;
+  userId: string | null;
+  email: string | null;
+  province: string;
   address: string;
   note: string;
+  subtotal: number;
+  discount: number;
+  shippingFee: number;
+  paidAmount: number;
+  voucherCode: string | null;
+  carrier: string | null;
+  trackingCode: string | null;
+  trackingUrl: string | null;
+  adminNote: string;
+  items: { sku: string; productId: string; name: string; variant: string; price: number; qty: number }[];
+  events: { id: number; message: string; actor: string; public: boolean; at: Date }[];
 }
 
-export interface Order {
-  code: string;
-  createdAt: string;
-  status: keyof typeof statuses;
-  customer: Customer;
-  payment: string | null;
-  lines: { sku: string; name: string; variant: string; price: number; qty: number }[];
-  total: number;
-}
-
-const isOrders = (v: unknown): v is Order[] => Array.isArray(v) && v.every((o) => typeof o?.code === "string" && Array.isArray(o.lines));
-const store = createStore<Order[]>("petshop.orders", [], isOrders);
-
-export const useOrders = store.use;
-
-const digits = (s: string) => s.replace(/\D/g, "").replace(/^84/, "0");
-
-export async function placeOrder(cart: Pick<CartLine, "sku" | "qty">[], customer: Customer, payment: string | null): Promise<Order> {
-  const lines = cart.map(({ sku, qty }) => {
-    const found = getSku(sku);
-    if (!found || found.variant.stock < qty) throw new Error("stock");
-    return { sku, name: found.product.name, variant: found.variant.label, price: found.variant.price, qty };
-  });
-  if (!lines.length) throw new Error("empty");
-
-  const now = new Date();
-  const day = `${now.getFullYear() % 100}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-  const tail = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
-  const order: Order = {
-    code: `BB${day}${tail}`,
-    createdAt: now.toISOString(),
-    status: "pending",
-    customer,
-    payment,
-    lines,
-    total: lines.reduce((n, l) => n + l.price * l.qty, 0),
-  };
-  if (!store.set([order, ...store.get()])) throw new Error("storage");
-  return order;
-}
-
-export async function findOrder(code: string, phone: string): Promise<Order | null> {
-  const wanted = code.trim().toUpperCase();
-  return store.get().find((o) => o.code === wanted && digits(o.customer.phone) === digits(phone)) ?? null;
-}
-
-export const isPhone = (s: string) => /^0\d{9}$/.test(digits(s));
+export const phoneDigits = (s: string) => s.replace(/\D/g, "").replace(/^84/, "0");
+export const isPhone = (s: string) => /^0\d{9}$/.test(phoneDigits(s));
+export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 200;

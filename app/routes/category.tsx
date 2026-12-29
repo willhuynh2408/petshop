@@ -1,9 +1,10 @@
-import { Link, NavLink, useLocation, type MetaArgs } from "react-router";
+import { data, Link, NavLink, useLocation, type LoaderFunctionArgs, type MetaArgs } from "react-router";
 import { WorldLink } from "../components/Door";
 import { Crumbs, Listing } from "../components/Shop";
-import { activeCategories, products } from "../data/products";
 import { worldBySlug } from "../data/taxonomy";
 import { pageMeta } from "../lib/meta";
+import { activeCategories } from "../lib/product";
+import { useShop } from "../lib/shop";
 import NotFound from "./not-found";
 
 const find = (pathname: string) => {
@@ -13,12 +14,18 @@ const find = (pathname: string) => {
   return w && c ? { w, c } : null;
 };
 
-export const meta = ({ location }: MetaArgs) => {
+/** Unknown addresses answer with a real 404. */
+export function loader({ request }: LoaderFunctionArgs) {
+  if (!find(new URL(request.url).pathname)) throw data(null, 404);
+  return null;
+}
+
+export const meta = ({ location, matches }: MetaArgs) => {
   const hit = find(location.pathname);
   if (!hit) return [{ title: "Không tìm thấy trang" }];
   const { w, c } = hit;
   const name = `${c.name} cho ${w.name.toLowerCase()}`;
-  return pageMeta(name, `${name}: ${c.children.join(", ").toLowerCase()}.`, `/${w.slug}/${c.slug}`, [
+  return pageMeta(matches, name, `${name}: ${c.children.join(", ").toLowerCase()}.`, `/${w.slug}/${c.slug}`, [
     { name: w.name, to: `/${w.slug}` },
     { name: c.name },
   ]);
@@ -26,6 +33,7 @@ export const meta = ({ location }: MetaArgs) => {
 
 export default function CategoryPage() {
   const { pathname } = useLocation();
+  const { products } = useShop();
   const hit = find(pathname);
   if (!hit) return <NotFound />;
   const { w, c } = hit;
@@ -37,7 +45,7 @@ export default function CategoryPage() {
           <h1>{c.name} cho {w.name.toLowerCase()}</h1>
           <p>Gồm {c.children.join(", ").toLowerCase()}.</p>
           <ul className="siblings">
-            {activeCategories(w.id).map((x) => (
+            {activeCategories(products, w.id).map((x) => (
               <li key={x.slug}><NavLink to={`/${w.slug}/${x.slug}`} viewTransition>{x.name}</NavLink></li>
             ))}
           </ul>

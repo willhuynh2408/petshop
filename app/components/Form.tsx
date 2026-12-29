@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 interface StepperProps {
   value: number;
@@ -27,8 +27,19 @@ export function Field({ label, error, hint, area, ...props }: FieldProps) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}{!props.required && <small> (không bắt buộc)</small>}</label>
-      {area ? <textarea {...shared} name={props.name} required={props.required} rows={4} /> : <input {...props} {...shared} />}
+      {area ? <textarea {...shared} name={props.name} required={props.required} defaultValue={props.defaultValue} rows={4} /> : <input {...props} {...shared} />}
       {hint && <p id={`${id}-h`} className="muted">{hint}</p>}
+      {error && <p id={`${id}-e`} className="error">{error}</p>}
+    </div>
+  );
+}
+
+export function Select({ label, error, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; error?: string }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select {...props} id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-e` : undefined}>{children}</select>
       {error && <p id={`${id}-e`} className="error">{error}</p>}
     </div>
   );
