@@ -1,5 +1,6 @@
 import { useRouteLoaderData } from "react-router";
 import { policies } from "../data/content";
+import { isFinished } from "../data/policy-drafts";
 import type { Product } from "./product";
 
 /** Edited by the owner at /quan-tri/cai-dat. null means not supplied yet. */
@@ -81,7 +82,7 @@ export function missingToOpen(s: Settings): string[] {
     (s.homeFee === null || s.otherFee === null || !s.homeProvince) && "Phí giao hàng",
     !s.hotline && "Hotline",
     !s.address && "Địa chỉ cửa hàng",
-    ...policies.map((p) => p.fields.some((f) => !s.policies[p.path]?.[f]) && p.title),
+    ...policies.map((p) => p.fields.some((f) => !isFinished(s.policies[p.path]?.[f])) && p.title),
   ].filter((x) => typeof x === "string");
 }
 

@@ -2,7 +2,7 @@ import type { ProductDetail, Product } from "../lib/product";
 import { defaultSettings, type Settings } from "../lib/shop";
 import { worlds, type Species } from "../data/taxonomy";
 import { plain } from "../lib/util";
-import { db, UserError } from "./db";
+import { db, UserError, type Q } from "./db";
 
 const columns = `p.id, p.slug, p.name, p.species, p.category, p.brand, p.art, p.short, p.variant_label as "variantLabel",
   p.facets, p.featured, p.consumable, p.added_at::text as "addedAt",
@@ -61,6 +61,11 @@ export interface ProductInput extends Omit<ProductDetail, "images" | "rating" | 
 export const slugify = (s: string) => plain(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export async function saveProduct(p: ProductInput, isNew: boolean) {
+  await db.tx((q) => writeProduct(q, p, isNew));
+  forgetCatalog();
+}
+
+export async function writeProduct(q: Q, p: ProductInput, isNew: boolean) {
   if (!/^[A-Z0-9-]{2,30}$/.test(p.id)) throw new UserError("Mã sản phẩm chỉ gồm chữ in hoa, số và dấu gạch ngang.");
   if (!p.name || !p.slug) throw new UserError("Nhập tên sản phẩm.");
   if (!worlds[p.species as Species]?.categories.some((c) => c.slug === p.category)) throw new UserError("Chọn danh mục thuộc đúng loài.");
@@ -71,29 +76,26 @@ export async function saveProduct(p: ProductInput, isNew: boolean) {
     if (![v.price, v.stock].every((n) => Number.isInteger(n) && n >= 0 && n < 2e9)) throw new UserError(`Giá và tồn kho của ${v.sku} phải là số nguyên không âm.`);
     if (v.compareAt !== null && !(v.compareAt > v.price)) throw new UserError(`Giá gốc của ${v.sku} phải cao hơn giá bán.`);
   }
-  await db.tx(async (q) => {
-    const taken = await q.query("select 1 from products where (slug = $1 and id <> $2) or (id = $2 and $3)", [p.slug, p.id, isNew]);
-    if (taken.length) throw new UserError("Mã hoặc đường dẫn này đã có sản phẩm khác dùng.");
-    const clash = await q.query<{ sku: string }>("select sku from variants where sku = any($1) and product_id <> $2", [p.variants.map((v) => v.sku), p.id]);
-    if (clash.length) throw new UserError(`SKU ${clash[0].sku} thuộc sản phẩm khác.`);
+  const taken = await q.query("select 1 from products where (slug = $1 and id <> $2) or (id = $2 and $3)", [p.slug, p.id, isNew]);
+  if (taken.length) throw new UserError("Mã hoặc đường dẫn này đã có sản phẩm khác dùng.");
+  const clash = await q.query<{ sku: string }>("select sku from variants where sku = any($1) and product_id <> $2", [p.variants.map((v) => v.sku), p.id]);
+  if (clash.length) throw new UserError(`SKU ${clash[0].sku} thuộc sản phẩm khác.`);
+  await q.query(
+    `insert into products (id, slug, name, species, category, brand, art, short, variant_label, specs, usage, caution, facets, featured, consumable, published, added_at)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb,$14,$15,$16,$17::date)
+     on conflict (id) do update set slug=$2, name=$3, species=$4, category=$5, brand=$6, art=$7, short=$8, variant_label=$9, specs=$10::jsonb,
+       usage=$11, caution=$12, facets=$13::jsonb, featured=$14, consumable=$15, published=$16, added_at=$17::date, updated_at=now()`,
+    [p.id, p.slug, p.name, p.species, p.category, p.brand, p.art, p.short, p.variantLabel, JSON.stringify(p.specs), p.usage, p.caution,
+      JSON.stringify(p.facets), p.featured, p.consumable, p.published, p.addedAt],
+  );
+  await q.query("delete from variants where product_id = $1 and not (sku = any($2))", [p.id, p.variants.map((v) => v.sku)]);
+  for (const [i, v] of p.variants.entries()) {
     await q.query(
-      `insert into products (id, slug, name, species, category, brand, art, short, variant_label, specs, usage, caution, facets, featured, consumable, published, added_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb,$14,$15,$16,$17::date)
-       on conflict (id) do update set slug=$2, name=$3, species=$4, category=$5, brand=$6, art=$7, short=$8, variant_label=$9, specs=$10::jsonb,
-         usage=$11, caution=$12, facets=$13::jsonb, featured=$14, consumable=$15, published=$16, added_at=$17::date, updated_at=now()`,
-      [p.id, p.slug, p.name, p.species, p.category, p.brand, p.art, p.short, p.variantLabel, JSON.stringify(p.specs), p.usage, p.caution,
-        JSON.stringify(p.facets), p.featured, p.consumable, p.published, p.addedAt],
+      `insert into variants (sku, product_id, label, price, compare_at, stock, position) values ($1,$2,$3,$4,$5,$6,$7)
+       on conflict (sku) do update set label=$3, price=$4, compare_at=$5, position=$7, stock = greatest(0, variants.stock + $6 - $8::int)`,
+      [v.sku, p.id, v.label, v.price, v.compareAt, v.stock, i, v.stockWas],
     );
-    await q.query("delete from variants where product_id = $1 and not (sku = any($2))", [p.id, p.variants.map((v) => v.sku)]);
-    for (const [i, v] of p.variants.entries()) {
-      await q.query(
-        `insert into variants (sku, product_id, label, price, compare_at, stock, position) values ($1,$2,$3,$4,$5,$6,$7)
-         on conflict (sku) do update set label=$3, price=$4, compare_at=$5, position=$7, stock = greatest(0, variants.stock + $6 - $8::int)`,
-        [v.sku, p.id, v.label, v.price, v.compareAt, v.stock, i, v.stockWas],
-      );
-    }
-  });
-  forgetCatalog();
+  }
 }
 
 export async function deleteProduct(id: string) {

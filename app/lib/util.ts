@@ -67,3 +67,9 @@ export function createStore<T>(key: string, initial: T, valid: (v: unknown) => v
 const vn = (d: Date) => new Date(d.getTime() + 7 * 3600_000).toISOString();
 export const day = (d: Date) => vn(d).slice(0, 10).split("-").reverse().join("/");
 export const when = (d: Date) => `${vn(d).slice(11, 16)}, ${day(d)}`;
+
+/** Reads 185000, 185.000, 185,000 or 185.000 ₫. Anything else is NaN, so 1.5 never becomes 15. */
+export function wholeNumber(s: string) {
+  const t = s.replace(/[\s₫]/g, "");
+  return /^\d+$/.test(t) || /^\d{1,3}([.,]\d{3})+$/.test(t) ? Number(t.replace(/[.,]/g, "")) : NaN;
+}

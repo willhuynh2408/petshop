@@ -1,5 +1,6 @@
 import { data, Link, useLocation, type LoaderFunctionArgs, type MetaArgs } from "react-router";
 import { policies } from "../data/content";
+import { isFinished } from "../data/policy-drafts";
 import { pageMeta } from "../lib/meta";
 import { PENDING, useShop } from "../lib/shop";
 import NotFound from "./not-found";
@@ -24,9 +25,9 @@ export default function PolicyPage() {
   return (
     <div className="wrap page">
       <h1>{p.title}</h1>
-      {p.fields.some((k) => !texts[k]) && <p className="alert">Chính sách này chưa có hiệu lực. Cửa hàng đang hoàn thiện các mục bên dưới.</p>}
+      {p.fields.some((k) => !isFinished(texts[k])) && <p className="alert">Chính sách này chưa có hiệu lực. Cửa hàng đang hoàn thiện các mục bên dưới.</p>}
       <dl className="policy">
-        {p.fields.map((k) => <div key={k}><dt>{k}</dt><dd className={texts[k] ? "lines" : "muted"}>{texts[k] || PENDING}</dd></div>)}
+        {p.fields.map((k) => <div key={k}><dt>{k}</dt><dd className={isFinished(texts[k]) ? "lines" : "muted"}>{isFinished(texts[k]) ? texts[k] : PENDING}</dd></div>)}
       </dl>
       <ul className="siblings">
         {policies.filter((x) => x !== p).map((x) => <li key={x.path}><Link to={x.path} viewTransition>{x.title}</Link></li>)}

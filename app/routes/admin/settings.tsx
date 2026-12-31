@@ -6,7 +6,18 @@ import { mailReady } from "../../.server/mail";
 import { Head, Result } from "../../components/Admin";
 import { Field, Select } from "../../components/Form";
 import { policies } from "../../data/content";
+import { isFinished, policyDrafts } from "../../data/policy-drafts";
 import { missingToOpen, provinces, type Settings } from "../../lib/shop";
+import { wholeNumber } from "../../lib/util";
+
+/** Fills only the boxes that are still empty. Nothing is saved until the owner presses save. */
+function fillDrafts(form: HTMLFormElement) {
+  policies.forEach((p, i) => p.fields.forEach((f, j) => {
+    const box = form.elements.namedItem(`p-${i}-${j}`) as HTMLTextAreaElement;
+    if (!box.value.trim()) box.value = policyDrafts[p.path]?.[f] ?? "";
+  }));
+  form.querySelectorAll<HTMLDetailsElement>("details").forEach((d) => (d.open = true));
+}
 
 export const loader = async () => ({
   s: await getSettings(),
@@ -33,7 +44,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     const fee = (k: string) => {
       if (!get(k)) return null;
-      const n = Number(get(k).replace(/[.\s₫]/g, ""));
+      const n = wholeNumber(get(k));
       if (!Number.isInteger(n) || n < 0 || n > 1e8) throw new UserError("Phí giao hàng cần là số tiền nguyên, ví dụ 25000.");
       return n;
     };
@@ -102,8 +113,10 @@ export default function SettingsPage() {
         </section>
         <section className="panel stack"><h2>Chính sách</h2>
           <p>Viết theo cách cửa hàng thật sự làm. Khách được đọc các mục này trước khi đặt hàng.</p>
+          <button type="button" className="button quiet" onClick={(e) => fillDrafts(e.currentTarget.form!)}>Điền bản nháp vào các ô trống</button>
+          <p className="muted">Bản nháp mô tả cách website đang hoạt động. Thay mọi phần trong [ngoặc vuông] bằng quy định của bạn, sửa những gì chưa đúng rồi lưu. Bản nháp chưa được luật sư kiểm tra.</p>
           {policies.map((p, i) => (
-            <details key={p.path}><summary>{p.title}</summary><div className="stack">
+            <details key={p.path}><summary>{p.title}{p.fields.every((f) => isFinished(s.policies[p.path]?.[f])) ? "" : " (chưa xong)"}</summary><div className="stack">
               {p.fields.map((f, j) => <Field key={f} label={f} name={`p-${i}-${j}`} area defaultValue={s.policies[p.path]?.[f] ?? ""} />)}
             </div></details>
           ))}

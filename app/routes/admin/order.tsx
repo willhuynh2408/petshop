@@ -8,7 +8,7 @@ import { Field } from "../../components/Form";
 import { Copy, OrderLines } from "../../components/OrderView";
 import { methods, nextStatuses, type Status } from "../../lib/orders";
 import { useShop } from "../../lib/shop";
-import { vnd, when } from "../../lib/util";
+import { vnd, when, wholeNumber } from "../../lib/util";
 
 export async function loader({ params }: LoaderFunctionArgs) {
   const order = await getOrder(params.code!);
@@ -37,7 +37,7 @@ export async function action(args: ActionFunctionArgs) {
         return { ok: "Đã lưu ghi chú." };
       case "receive":
       case "refund": {
-        const amount = Number(get("amount").replace(/[.\s₫]/g, ""));
+        const amount = wholeNumber(get("amount"));
         await recordManual(order.id, get("intent") === "refund" ? -amount : amount, get("reference"), admin, origin);
         return { ok: get("intent") === "refund" ? "Đã ghi nhận khoản hoàn." : "Đã ghi nhận tiền." };
       }

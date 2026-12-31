@@ -70,6 +70,9 @@ Without SePay the shop still works: check the bank app, open the order in `/quan
 
 The shop starts closed: only admins can place (test) orders, search engines are kept out, and a notice says prices are samples. In `/quan-tri/cai-dat`, fill in what the page lists as missing, replace the sample products, then press "Mở bán".
 
+- **Policies:** "Điền bản nháp" fills the empty boxes with drafts that describe how the site works. Replace everything in [brackets]. The shop will not open while brackets remain.
+- **Products:** under Sản phẩm → Nhập từ bảng tính, download the catalogue as CSV, replace it with your own goods, and upload it. Tick the box that hides everything not in the file to retire the samples. A file with a mistake changes nothing.
+
 ## What stays in code
 
 Combos, care guides, FAQ and the category list are in `app/data`. The nine care guides need review by someone with pet-care expertise.

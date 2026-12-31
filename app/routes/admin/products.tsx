@@ -22,7 +22,7 @@ export default function ProductsAdmin() {
   const { q, filter, products } = useLoaderData<typeof loader>();
   return (
     <>
-      <Head title="Sản phẩm"><Link className="button" to="/quan-tri/san-pham/moi">Thêm sản phẩm</Link></Head>
+      <Head title="Sản phẩm"><Link to="/quan-tri/san-pham/bang-tinh">Nhập từ bảng tính</Link><Link className="button" to="/quan-tri/san-pham/moi">Thêm sản phẩm</Link></Head>
       <Form className="bar" key={`${q}|${filter}`} onChange={(e) => e.target instanceof HTMLSelectElement && e.currentTarget.requestSubmit()}>
         <label>Tìm<input type="search" name="q" defaultValue={q} placeholder="Tên hoặc mã" /></label>
         <label>Lọc<select name="loc" defaultValue={filter}><option value="">Tất cả</option><option value="sap-het">Sắp hết hàng</option><option value="dang-an">Đang ẩn</option><option value="dog">Cho chó</option><option value="cat">Cho mèo</option><option value="hamster">Cho hamster</option></select></label>

@@ -2,10 +2,12 @@ import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useFetcher, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { addImage, deleteImage, deleteProduct, getProductForAdmin, saveProduct, slugify, type ProductInput } from "../../.server/catalog";
 import { attempt, UserError } from "../../.server/db";
+import { readFacets, readSpecs } from "../../.server/sheet";
 import { confirmFirst, Head, Result } from "../../components/Admin";
 import { Field, Select } from "../../components/Form";
 import { artNames, ProductArt, type ArtName } from "../../components/ProductArt";
 import { speciesOrder, worlds, type Species } from "../../data/taxonomy";
+import { wholeNumber } from "../../lib/util";
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const saved = new URL(request.url).searchParams.has("da-luu");
@@ -14,14 +16,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   if (!product) throw data(null, 404);
   return { product, saved };
 }
-
-const wholeNumber = (s: unknown) => (String(s ?? "").trim() ? Number(String(s).replace(/[.\s₫]/g, "")) : NaN);
-const linesOf = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
-/** "Nhãn: nội dung" on each line. */
-const pair = (line: string): [string, string] => {
-  const i = line.indexOf(":");
-  return i < 0 ? [line, ""] : [line.slice(0, i).trim(), line.slice(i + 1).trim()];
-};
 
 export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
@@ -56,8 +50,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         sku: sku.toUpperCase(), label: labels[i], price: wholeNumber(prices[i]), compareAt: compare[i] ? wholeNumber(compare[i]) : null,
         stock: wholeNumber(stock[i]), stockWas: wholeNumber(was[i]) || 0,
       })).filter((v) => v.sku || v.label),
-      specs: linesOf(get("specs")).map(pair).map(([k, v]) => [k, v || null]),
-      facets: Object.fromEntries(linesOf(get("facets")).map(pair).filter(([, v]) => v).map(([k, v]) => [k, v.split(";").map((x) => x.trim()).filter(Boolean)])),
+      specs: readSpecs(get("specs")), facets: readFacets(get("facets")),
       usage: get("usage"), caution: get("caution"),
       featured: form.has("featured"), consumable: form.has("consumable"), published: form.has("published"),
       addedAt: /^\d{4}-\d{2}-\d{2}$/.test(get("addedAt")) ? get("addedAt") : null,

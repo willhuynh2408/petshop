@@ -3,14 +3,14 @@ import { addVoucher, listVouchers } from "../../.server/admin";
 import { attempt, db } from "../../.server/db";
 import { Head, Result } from "../../components/Admin";
 import { Field, Select } from "../../components/Form";
-import { day, vnd } from "../../lib/util";
+import { day, vnd, wholeNumber } from "../../lib/util";
 
 export const loader = async () => ({ vouchers: await listVouchers() });
 
 export async function action({ request }: ActionFunctionArgs) {
   const form = await request.formData();
   const get = (k: string) => String(form.get(k) ?? "").trim();
-  const num = (k: string) => (get(k) ? Number(get(k).replace(/[.\s₫]/g, "")) : null);
+  const num = (k: string) => (get(k) ? wholeNumber(get(k)) : null);
   return attempt(async () => {
     if (get("intent") === "toggle") {
       await db.query("update vouchers set active = not active where code = $1", [get("code")]);

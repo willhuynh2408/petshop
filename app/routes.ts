@@ -43,6 +43,7 @@ export default [
     route("don-hang/:code", "routes/admin/order.tsx"),
     route("thanh-toan", "routes/admin/payments.tsx"),
     route("san-pham", "routes/admin/products.tsx"),
+    route("san-pham/bang-tinh", "routes/admin/sheet.tsx"),
     route("san-pham/:id", "routes/admin/product.tsx"),
     route("uu-dai", "routes/admin/vouchers.tsx"),
     route("danh-gia", "routes/admin/reviews.tsx"),
@@ -51,6 +52,7 @@ export default [
     route("cai-dat", "routes/admin/settings.tsx"),
   ]),
 
+  route("quan-tri/san-pham.csv", "routes/admin/export.ts"),
   route("anh/:id", "routes/image.ts"),
   route("api/sepay", "routes/sepay.ts"),
   route("api/yeu-thich", "routes/wishlist.ts"),
